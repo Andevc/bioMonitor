@@ -3,15 +3,26 @@ Script generador de pacientes para el sistema BioMonitor IoT.
 Crea múltiples pacientes con perfiles realistas variados.
 
 Uso:
-  python scripts/generate_patients.py --count 20        # Generar 20 pacientes
+  # Opción 1: Generar por cantidad
+  python scripts/generate_patients.py --count 20
   python scripts/generate_patients.py --count 10 --sala "UCI-Cardiología"
-  python scripts/generate_patients.py --reset-all       # Limpiar y recrear BD
+  
+  # Opción 2: Modo interactivo
+  python scripts/generate_patients.py --interactive
+  
+  # Opción 3: Cargar desde JSON
+  python scripts/generate_patients.py --file mis_pacientes.json
+  
+  # Opciones adicionales
+  python scripts/generate_patients.py --stats
+  python scripts/generate_patients.py --reset
 """
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import argparse
+import json
 from datetime import date, timedelta
 import random
 from infrastructure.mongodb import paciente_repository, medicion_repository, alerta_repository
@@ -41,6 +52,17 @@ SALAS = [
     "Traumatología",
     "Infectología",
 ]
+
+# Mapa de salas a anomalías asociadas
+SALAS_ANOMALIAS = {
+    "UCI-Norte": "TAQUICARDIA",
+    "UCI-Sur": "HIPOXEMIA",
+    "Cardiología": "TAQUICARDIA",
+    "Pediatría": "FIEBRE",
+    "Emergencias": "TAQUICARDIA",
+    "Neurología": "BRADICARDIA",
+    "Oncología": "FIEBRE",
+}
 
 # Perfiles de pacientes (basado en edad y condición)
 PERFILES_PACIENTES = [
@@ -121,6 +143,23 @@ def calcular_fecha_nacimiento(edad: int):
     return (hoy - timedelta(days=dias)).isoformat()
 
 
+def _obtener_siguiente_id_paciente() -> int:
+    """Devuelve el siguiente ID numérico libre a partir de los pacientes existentes."""
+    pacientes = paciente_repository.listar_todos()
+    max_id = 0
+
+    for paciente in pacientes:
+        paciente_id = paciente.get("paciente_id", "")
+        if paciente_id.startswith("PAC-"):
+            try:
+                numero = int(paciente_id.split("-", 1)[1])
+                max_id = max(max_id, numero)
+            except (ValueError, IndexError):
+                continue
+
+    return max_id + 1
+
+
 def generar_paciente(numero: int, sala: str = None, perfil: dict = None):
     """Genera un documento de paciente."""
     if perfil is None:
@@ -164,15 +203,17 @@ def seed_pacientes(cantidad: int, sala: str = None, verbose: bool = True):
     
     contador_existentes = 0
     contador_nuevos = 0
+    proximo_id = _obtener_siguiente_id_paciente()
     
     for i in range(1, cantidad + 1):
-        paciente = generar_paciente(i, sala)
+        paciente = generar_paciente(proximo_id, sala)
         
         try:
             paciente_repository.insertar(paciente)
             contador_nuevos += 1
             if verbose:
                 print(f"  ✓ {paciente['nombre']} ({paciente['paciente_id']}) — {paciente['sala']}")
+            proximo_id += 1
         except Exception as e:
             contador_existentes += 1
             if verbose:
@@ -215,23 +256,204 @@ def mostrar_estadisticas():
         print(f"  [Error] No se pudo obtener estadísticas: {e}")
 
 
+def modo_interactivo():
+    """Modo interactivo: pregunta nombre, sala y género uno por uno."""
+    print("\n" + "="*60)
+    print("  Modo Interactivo — Agregar Pacientes")
+    print("="*60)
+    print("\nSalas disponibles:")
+    for i, sala in enumerate(SALAS, 1):
+        anomalia = SALAS_ANOMALIAS.get(sala, "—")
+        print(f"  {i}. {sala:20s} (Anomalía: {anomalia})")
+    
+    pacientes_a_agregar = []
+    contador = 1
+    
+    while True:
+        print(f"\n--- Paciente #{contador} ---")
+        
+        # Nombre
+        nombre = input("  Nombre (o Enter para terminar): ").strip()
+        if not nombre:
+            break
+        
+        # Sala
+        while True:
+            try:
+                sala_num = int(input("  Número de sala (1-8): "))
+                if 1 <= sala_num <= len(SALAS):
+                    sala = SALAS[sala_num - 1]
+                    break
+                print("  ❌ Número inválido, intenta de nuevo")
+            except ValueError:
+                print("  ❌ Ingresa un número válido")
+        
+        # Género
+        while True:
+            genero = input("  Género (M/F): ").strip().upper()
+            if genero in ["M", "F"]:
+                break
+            print("  ❌ Ingresa M o F")
+        
+        # Edad (opcional)
+        edad = None
+        try:
+            edad_input = input("  Edad (opcional, Enter para aleatorio): ").strip()
+            if edad_input:
+                edad = int(edad_input)
+        except ValueError:
+            pass
+        
+        pacientes_a_agregar.append({
+            "nombre": nombre,
+            "sala": sala,
+            "genero": genero,
+            "edad": edad,
+        })
+        
+        contador += 1
+    
+    if pacientes_a_agregar:
+        print(f"\n✓ Se agregarán {len(pacientes_a_agregar)} pacientes")
+        confirmar = input("  ¿Confirmar? (s/n): ").strip().lower()
+        if confirmar == "s":
+            agregar_pacientes_desde_dict(pacientes_a_agregar)
+        else:
+            print("  ❌ Cancelado")
+    else:
+        print("\n  Sin pacientes para agregar")
+
+
+def agregar_pacientes_desde_dict(pacientes_list):
+    """Agrega pacientes desde una lista de diccionarios."""
+    crear_indices()
+    
+    proximo_id = _obtener_siguiente_id_paciente()
+    
+    contador_nuevos = 0
+    contador_errores = 0
+    
+    for datos in pacientes_list:
+        try:
+            # Obtener datos o usar valores por defecto
+            nombre = datos.get("nombre", generar_nombre_paciente())
+            sala = datos.get("sala", random.choice(SALAS))
+            genero = datos.get("genero", random.choice(["M", "F"]))
+            edad = datos.get("edad")
+            
+            # Si no hay edad, generar una aleatoria
+            if edad is None:
+                perfil = random.choice(PERFILES_PACIENTES)
+                edad_min, edad_max = perfil["edad_rango"]
+                edad = random.randint(edad_min, edad_max)
+            
+            perfil = random.choice(PERFILES_PACIENTES)
+            
+            # Generar paciente
+            paciente_id = f"PAC-{proximo_id:03d}"
+            dispositivo_id = f"SENSOR-{proximo_id:04d}"
+            
+            # Obtener anomalía según sala
+            tipo_anomalia = SALAS_ANOMALIAS.get(sala, "TAQUICARDIA")
+            
+            doc = {
+                "_id": paciente_id,
+                "paciente_id": paciente_id,
+                "nombre": nombre,
+                "fecha_nacimiento": calcular_fecha_nacimiento(edad),
+                "edad": edad,
+                "genero": genero,
+                "sala": sala,
+                "dispositivos_ids": [dispositivo_id],
+                "dispositivos": [{
+                    "dispositivo_id": dispositivo_id,
+                    "tipo": "monitor_integrado",
+                    "modelo": random.choice(["BioSense Pro 3", "CardioTrack X", "VitaMonitor 5000"]),
+                    "paciente_id": paciente_id,
+                    "estado": "activo",
+                    "fecha_instalacion": date.today().isoformat(),
+                }],
+                "perfil_clinico": perfil["nombre"],
+                "estado": "activo",
+                "base_fc": perfil["base_fc"],
+                "std_fc": perfil["std_fc"],
+                "base_spo2": perfil["base_spo2"],
+                "std_spo2": perfil["std_spo2"],
+                "base_temp": perfil["base_temp"],
+                "std_temp": perfil["std_temp"],
+                "base_presion_sistolica": perfil["base_presion_sistolica"],
+                "base_presion_diastolica": perfil["base_presion_diastolica"],
+                "prob_anomalia": perfil["prob_anomalia"],
+                "tipo_anomalia_forzada": tipo_anomalia,
+            }
+            
+            paciente_repository.insertar(doc)
+            print(f"  ✓ {nombre} ({paciente_id}) — {sala}")
+            contador_nuevos += 1
+            proximo_id += 1
+            
+        except Exception as e:
+            print(f"  ✗ Error al agregar {datos.get('nombre', 'paciente')}: {e}")
+            contador_errores += 1
+    
+    print(f"\n[Agregación] Pacientes insertados: {contador_nuevos} | Errores: {contador_errores}")
+    mostrar_estadisticas()
+
+
+def cargar_desde_json(archivo_json):
+    """Carga pacientes desde un archivo JSON."""
+    try:
+        with open(archivo_json, 'r', encoding='utf-8') as f:
+            datos = json.load(f)
+        
+        if not isinstance(datos, list):
+            print(f"❌ El archivo JSON debe contener un array de pacientes")
+            return
+        
+        print(f"\n📋 Cargando {len(datos)} pacientes desde {archivo_json}...")
+        agregar_pacientes_desde_dict(datos)
+        print("✅ Proceso completado")
+        
+    except FileNotFoundError:
+        print(f"❌ Archivo no encontrado: {archivo_json}")
+    except json.JSONDecodeError:
+        print(f"❌ Error al parsear JSON: {archivo_json}")
+    except Exception as e:
+        print(f"❌ Error al cargar archivo: {e}")
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Generador de pacientes para BioMonitor IoT",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Ejemplos:
-  python scripts/generate_patients.py --count 20
-  python scripts/generate_patients.py --count 15 --sala "UCI-Cardiología"
-  python scripts/generate_patients.py --count 10 --sala "UCI-Norte" --reset
-  python scripts/generate_patients.py --stats
+
+  OPCIÓN 1 — Generar por cantidad:
+    python scripts/generate_patients.py --count 20
+    python scripts/generate_patients.py --count 15 --sala "UCI-Cardiología"
+    python scripts/generate_patients.py --count 10 --reset
+
+  OPCIÓN 2 — Modo interactivo (pregunta uno por uno):
+    python scripts/generate_patients.py --interactive
+
+  OPCIÓN 3 — Cargar desde JSON:
+    python scripts/generate_patients.py --file mis_pacientes.json
+
+  Otras opciones:
+    python scripts/generate_patients.py --stats
+    python scripts/generate_patients.py --reset
         """,
     )
     
-    parser.add_argument("--count", type=int, default=10,
+    parser.add_argument("--count", type=int, default=None,
                         help="Cantidad de pacientes a generar (default: 10)")
     parser.add_argument("--sala", type=str, default=None,
-                        help="Sala específica para los pacientes (default: aleatorio)")
+                        help="Sala específica para los pacientes")
+    parser.add_argument("--interactive", action="store_true",
+                        help="Modo interactivo: pregunta datos uno por uno")
+    parser.add_argument("--file", type=str, default=None,
+                        help="Cargar pacientes desde archivo JSON")
     parser.add_argument("--reset", action="store_true",
                         help="Limpiar base de datos antes de generar")
     parser.add_argument("--stats", action="store_true",
@@ -245,18 +467,32 @@ Ejemplos:
     print("  BioMonitor IoT — Generador de Pacientes")
     print("="*60)
     
+    # Mostrar estadísticas y salir
     if args.stats:
         mostrar_estadisticas()
         return
     
+    # Limpiar BD si se solicita
     if args.reset:
         limpiar_base_datos(verbose=not args.quiet)
     
-    print(f"\n🔄 Generando {args.count} pacientes...")
+    # OPCIÓN 1: Modo interactivo
+    if args.interactive:
+        modo_interactivo()
+        return
+    
+    # OPCIÓN 2: Cargar desde JSON
+    if args.file:
+        cargar_desde_json(args.file)
+        return
+    
+    # OPCIÓN 3: Generar por cantidad (default)
+    cantidad = args.count or 10
+    print(f"\n🔄 Generando {cantidad} pacientes...")
     if args.sala:
         print(f"   Sala: {args.sala}")
     
-    seed_pacientes(args.count, sala=args.sala, verbose=not args.quiet)
+    seed_pacientes(cantidad, sala=args.sala, verbose=not args.quiet)
     mostrar_estadisticas()
     
     print("\n✅ Proceso completado.")

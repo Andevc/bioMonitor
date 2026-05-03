@@ -263,20 +263,29 @@ async function cargarHistorial(pacienteId) {
 async function cargarSelectPacientes() {
   const pacientes = await fetch('/api/pacientes').then(r => r.json());
   const sel = document.getElementById('sel-paciente');
+  const seleccionadoAntes = sel.value || pacienteActual || '';
+
+  sel.innerHTML = '<option value="">Seleccionar...</option>';
   pacientes.forEach(p => {
     const opt = document.createElement('option');
     opt.value = p.paciente_id;
     opt.textContent = `${p.nombre} (${p.paciente_id})`;
     sel.appendChild(opt);
   });
-  // Auto-seleccionar el primer paciente para activar actualizaciones en vivo
-  if (pacientes.length > 0) {
-    const first = pacientes[0].paciente_id;
-    sel.value = first;
-    // Actualizar estado local y cargar historial inmediatamente
-    pacienteActual = first;
-    await cargarHistorial(pacienteActual);
-    agregarEventoLive('Paciente activo', `Visualizando ${pacienteActual}`, 'success');
+
+  const existeSeleccionado = seleccionadoAntes && pacientes.some(p => p.paciente_id === seleccionadoAntes);
+  const siguienteSeleccion = existeSeleccionado ? seleccionadoAntes : (pacientes[0]?.paciente_id || '');
+
+  if (siguienteSeleccion) {
+    sel.value = siguienteSeleccion;
+    if (pacienteActual !== siguienteSeleccion) {
+      pacienteActual = siguienteSeleccion;
+      await cargarHistorial(pacienteActual);
+      agregarEventoLive('Paciente activo', `Visualizando ${pacienteActual}`, 'success');
+    }
+  } else {
+    pacienteActual = null;
+    actualizarIndicadoresClinicos(null, null, null);
   }
 }
 
@@ -394,9 +403,19 @@ function conectarSSE() {
     agregarEventoLive('Alerta detectada', `${d.paciente_id} | ${d.tipo_anomalia} (${d.severidad})`, 'critical');
     actualizarTablaAlertas();
     actualizarMetricas();
-    // Breve flash rojo en el borde del body para llamar la atención
-    document.body.style.outline = '3px solid #ef4444';
-    setTimeout(() => { document.body.style.outline = ''; }, 800);
+
+    // Flash breve solo en el chip de estado SSE para evitar cubrir toda la pantalla.
+    const estadoSse = document.getElementById('sse-status')?.closest('.chip');
+    if (estadoSse) {
+      const bordePrevio = estadoSse.style.borderColor;
+      const sombraPrevia = estadoSse.style.boxShadow;
+      estadoSse.style.borderColor = 'rgba(239, 68, 68, 0.85)';
+      estadoSse.style.boxShadow = '0 0 0 1px rgba(239, 68, 68, 0.55), 0 0 18px rgba(239, 68, 68, 0.22)';
+      setTimeout(() => {
+        estadoSse.style.borderColor = bordePrevio;
+        estadoSse.style.boxShadow = sombraPrevia;
+      }, 800);
+    }
   });
 
   es.addEventListener('heartbeat', () => {
@@ -414,6 +433,7 @@ function conectarSSE() {
   await actualizarMetricas();
   await actualizarTablaAlertas();
   conectarSSE();
+  setInterval(cargarSelectPacientes, 15000);
   setInterval(actualizarMetricas, 10000);
   setInterval(actualizarTablaAlertas, 5000);
 })();

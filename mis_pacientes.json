@@ -1,0 +1,32 @@
+[
+  {
+    "nombre": "Laura Quispe",
+    "sala": "UCI-Norte",
+    "genero": "F",
+    "edad": 45
+  },
+  {
+    "nombre": "Marco Condori",
+    "sala": "Cardiología",
+    "genero": "M",
+    "edad": 58
+  },
+  {
+    "nombre": "Rosa María García",
+    "sala": "UCI-Sur",
+    "genero": "F",
+    "edad": 72
+  },
+  {
+    "nombre": "Juan Pedro López",
+    "sala": "Neumonología",
+    "genero": "M",
+    "edad": 65
+  },
+  {
+    "nombre": "Carmen Flores",
+    "sala": "Emergencias",
+    "genero": "F",
+    "edad": 38
+  }
+]
