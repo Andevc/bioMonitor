@@ -80,11 +80,26 @@ async function cargarAlertas(estado = '') {
     const hora = a.timestamp ? a.timestamp.substring(11, 19) : '—';
     const sev = SEVERIDAD_CLASES[a.severidad] || '';
     const est = ESTADO_CLASES[a.estado] || '';
-    const acciones = a.estado !== 'resuelta' ? `
-      <button onclick="resolverAlerta('${a.alerta_id}')"
-        class="btn-ui btn-success">
-        Resolver
-      </button>` : '<span class="text-slate-600 text-xs">—</span>';
+    let acciones = '<span class="text-slate-600 text-xs">—</span>';
+    if (a.estado === 'generada') {
+      acciones = `
+        <div class="flex flex-wrap gap-2">
+          <button onclick="notificarAlerta('${a.alerta_id}')"
+            class="btn-ui btn-warn-soft">
+            Notificar
+          </button>
+          <button onclick="resolverAlerta('${a.alerta_id}')"
+            class="btn-ui btn-success">
+            Resolver
+          </button>
+        </div>`;
+    } else if (a.estado === 'notificada') {
+      acciones = `
+        <button onclick="resolverAlerta('${a.alerta_id}')"
+          class="btn-ui btn-success">
+          Resolver
+        </button>`;
+    }
     return `<tr class="hover:bg-slate-700/30 transition-colors">
       <td class="py-2 pr-4 text-xs text-slate-500 font-mono">${a.alerta_id.substring(0,8)}…</td>
       <td class="py-2 pr-4 font-medium">${a.paciente_id}</td>
@@ -98,6 +113,11 @@ async function cargarAlertas(estado = '') {
       <td class="py-2">${acciones}</td>
     </tr>`;
   }).join('');
+}
+
+async function notificarAlerta(id) {
+  await fetch(`/api/alertas/${id}/notificar`, {method:'PATCH'});
+  cargarAlertas();
 }
 
 async function resolverAlerta(id) {
