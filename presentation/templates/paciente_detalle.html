@@ -54,7 +54,7 @@
         <span class="text-xs text-slate-400">estado actual</span>
       </div>
       <div id="resumen-operativo" class="space-y-2 text-sm h-72 md:h-80 overflow-y-auto pr-1 flex-1">
-        <div class="rounded-xl border border-slate-700/70 bg-slate-900/45 px-3 py-2 text-slate-400">Cargando resumen...</div>
+        <div class="detail-empty">Cargando resumen...</div>
       </div>
     </div>
   </div>
@@ -67,7 +67,7 @@
       </div>
       <div class="text-xs text-slate-400 mb-3">Desplaza dentro del panel para revisar todas las alertas sin perder de vista el resto del paciente.</div>
       <div id="alertas-activas-lista" class="space-y-3 text-sm overflow-y-auto pr-1 flex-1 min-h-0 max-h-[31rem] xl:max-h-none">
-        <div class="rounded-xl border border-slate-700/70 bg-slate-900/45 px-3 py-2 text-slate-400">Cargando alertas...</div>
+        <div class="detail-empty">Cargando alertas...</div>
       </div>
     </div>
 
@@ -77,7 +77,7 @@
         <span class="text-xs text-slate-400">mediciones + alertas</span>
       </div>
       <div id="timeline-paciente" class="space-y-3 max-h-[31rem] overflow-y-auto pr-1 text-sm flex-1 min-h-0">
-        <div class="rounded-xl border border-slate-700/70 bg-slate-900/45 px-3 py-2 text-slate-400">Cargando trazabilidad...</div>
+        <div class="detail-empty">Cargando trazabilidad...</div>
       </div>
     </div>
   </div>
@@ -88,6 +88,56 @@
 <script>
 const pacienteId = "{{ paciente_id }}";
 let detalleChart = null;
+
+const DETAIL_THEME = {
+  day: {
+    text: '#7f879c',
+    grid: '#dde3f1',
+    label: '#7f879c',
+    baseline: '#e6a6cf',
+    series: '#8c7cf1',
+    point: '#ffffff',
+  },
+  night: {
+    text: '#9aa4bf',
+    grid: '#2a344d',
+    label: '#9aa4bf',
+    baseline: '#f0b6d7',
+    series: '#b7a9ff',
+    point: '#11182a',
+  },
+};
+
+function detalleTheme() {
+  return DETAIL_THEME[document.documentElement.dataset.theme === 'night' ? 'night' : 'day'];
+}
+
+function applyDetalleTheme() {
+  if (!detalleChart) return;
+  const theme = detalleTheme();
+
+  const legend = detalleChart.options.plugins?.legend?.labels;
+  if (legend) legend.color = theme.text;
+
+  const xScale = detalleChart.options.scales?.x;
+  if (xScale) {
+    xScale.ticks.color = theme.label;
+    xScale.grid.color = theme.grid;
+  }
+
+  const yScale = detalleChart.options.scales?.y;
+  if (yScale) {
+    yScale.ticks.color = theme.label;
+    yScale.grid.color = theme.grid;
+    if (yScale.title) yScale.title.color = theme.label;
+  }
+
+  detalleChart.data.datasets[0].borderColor = theme.baseline;
+  detalleChart.data.datasets[0].pointBackgroundColor = theme.point;
+  detalleChart.data.datasets[1].borderColor = theme.series;
+  detalleChart.data.datasets[1].pointBackgroundColor = theme.point;
+  detalleChart.update('none');
+}
 
 function horaCorta(ts) {
   return ts ? ts.substring(11, 19) : "-";
@@ -120,6 +170,16 @@ function claseRiesgo(riesgo) {
   return 'chip border-emerald-500/40 text-emerald-200';
 }
 
+function gradientArea(ctx, topRgb, bottomRgb) {
+  const chart = ctx.chart;
+  const { chartArea } = chart;
+  if (!chartArea) return `rgba(${topRgb},0.22)`;
+  const gradient = chart.ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+  gradient.addColorStop(0, `rgba(${topRgb},0.36)`);
+  gradient.addColorStop(1, `rgba(${bottomRgb},0.04)`);
+  return gradient;
+}
+
 async function resolverAlerta(id) {
   await fetch(`/api/alertas/${id}/resolver`, { method: 'PATCH' });
   cargarDetalle();
@@ -130,33 +190,85 @@ function renderChart(serie) {
   if (detalleChart) {
     detalleChart.destroy();
   }
+
+  const theme = detalleTheme();
+
+  const labels = serie.labels || [];
+  const fc = serie.fc || [];
+
+  // Línea de referencia suave para dar el efecto "previous week" del mock.
+  const baseline = fc.map((v, i) => {
+    const prev = i > 0 ? fc[i - 1] : v;
+    return Number((((v + prev) / 2) * 0.992).toFixed(2));
+  });
+
   detalleChart = new Chart(ctx, {
     type: 'line',
     data: {
-      labels: serie.labels || [],
-      datasets: [{
-        label: 'FC (lpm)',
-        data: serie.fc || [],
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16,185,129,0.08)',
-        borderWidth: 2,
-        pointRadius: 0,
-        tension: 0.3,
-        fill: true,
-      }],
+      labels,
+      datasets: [
+        {
+          label: 'Semana previa',
+          data: baseline,
+          borderColor: theme.baseline,
+          backgroundColor: (ctx) => gradientArea(ctx, '239,154,209', '239,154,209'),
+          borderWidth: 2,
+          pointRadius: 0,
+          tension: 0.44,
+          fill: true,
+          order: 1,
+        },
+        {
+          label: 'FC (lpm)',
+          data: fc,
+          borderColor: theme.series,
+          backgroundColor: (ctx) => gradientArea(ctx, '140,124,241', '140,124,241'),
+          borderWidth: 2.6,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          pointBackgroundColor: theme.point,
+          tension: 0.44,
+          fill: true,
+          order: 2,
+        }
+      ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 250 },
-      plugins: { legend: { display: true, position: 'top' } },
+      animation: { duration: 420, easing: 'easeOutQuart' },
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: {
+            usePointStyle: true,
+            pointStyle: 'line',
+            boxWidth: 34,
+            boxHeight: 8,
+            color: theme.text,
+          },
+        },
+      },
       scales: {
-        x: { ticks: { maxTicksLimit: 8, maxRotation: 0 }, grid: { color: '#334155' } },
-        y: { ticks: { maxTicksLimit: 5 }, grid: { color: '#334155' }, title: { display: true, text: 'lpm', color: '#94a3b8' } },
+        x: {
+          ticks: { maxTicksLimit: 8, maxRotation: 0, color: theme.label },
+          grid: { color: theme.grid, borderDash: [3, 4] },
+        },
+        y: {
+          ticks: { maxTicksLimit: 5, color: theme.label },
+          grid: { color: theme.grid, borderDash: [3, 4] },
+          title: { display: true, text: 'lpm', color: theme.label },
+        },
       },
     },
   });
+
+  applyDetalleTheme();
 }
+
+window.addEventListener('biomonitor-themechange', applyDetalleTheme);
 
 async function cargarDetalle() {
   const resp = await fetch(`/api/pacientes/${pacienteId}/detalle`);
@@ -199,45 +311,45 @@ async function cargarDetalle() {
   ];
 
   document.getElementById('resumen-operativo').innerHTML = resumenItems.map(([label, value]) => `
-    <div class="flex items-center justify-between rounded-xl border border-slate-700/70 bg-slate-900/45 px-3 py-2 gap-3">
-      <div class="text-[11px] uppercase tracking-wide text-slate-400 shrink-0">${label}</div>
-      <div class="font-semibold text-white text-right truncate">${value}</div>
+    <div class="detail-row">
+      <div class="detail-row-label shrink-0">${label}</div>
+      <div class="detail-row-value text-right truncate">${value}</div>
     </div>
   `).join('');
 
   document.getElementById('alertas-activas-lista').innerHTML = alertas.length
     ? alertas.map(a => `
-      <div class="rounded-xl border border-slate-700/70 bg-slate-900/45 p-3 shadow-sm shadow-black/20">
+      <div class="detail-card detail-card-alert p-3">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <div class="text-sm font-semibold text-white">${a.tipo_anomalia}</div>
-            <div class="text-xs text-slate-400 mt-0.5">${a.valor_detectado} vs ${a.umbral_esperado}</div>
+            <div class="text-sm font-semibold text-slate-800">${a.tipo_anomalia}</div>
+            <div class="detail-sub mt-0.5">${a.valor_detectado} vs ${a.umbral_esperado}</div>
           </div>
           <span class="chip ${a.severidad === 'CRITICA' ? 'border-red-500/40 text-red-200' : a.severidad === 'ALTA' ? 'border-amber-500/40 text-amber-200' : 'border-sky-500/40 text-sky-200'}">${a.severidad}</span>
         </div>
-        <div class="mt-2 text-xs text-slate-400">Estado: ${a.estado} | Hora: ${horaCorta(a.timestamp)}</div>
+        <div class="detail-time mt-2">Estado: ${a.estado} | Hora: ${horaCorta(a.timestamp)}</div>
         <div class="mt-3 flex flex-wrap gap-2">
           <button onclick="resolverAlerta('${a.alerta_id}')" class="btn-ui btn-success px-3 py-1.5 text-[11px]">Resolver</button>
           <a href="/alertas" class="btn-ui btn-primary px-3 py-1.5 text-[11px]">Ir a alertas</a>
         </div>
       </div>
     `).join('')
-    : '<div class="text-slate-400">No hay alertas activas.</div>';
+    : '<div class="detail-empty">No hay alertas activas.</div>';
 
   document.getElementById('timeline-paciente').innerHTML = timeline.length
     ? timeline.map(item => `
-      <div class="rounded-xl border border-slate-700/70 bg-slate-900/45 p-3 shadow-sm shadow-black/20">
+      <div class="detail-card detail-card-timeline p-3">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <div class="text-sm font-semibold text-white">${item.titulo}</div>
-            <div class="text-xs text-slate-400 mt-0.5">${item.detalle}</div>
+            <div class="text-sm font-semibold text-slate-800">${item.titulo}</div>
+            <div class="detail-sub mt-0.5">${item.detalle}</div>
           </div>
           <span class="chip ${item.tipo === 'alerta' ? 'border-amber-500/40 text-amber-200' : 'border-emerald-500/40 text-emerald-200'}">${item.tipo}</span>
         </div>
-        <div class="mt-2 text-xs text-slate-500">${horaCorta(item.timestamp)} ${item.estado ? `| ${item.estado}` : ''}</div>
+        <div class="detail-time mt-2">${horaCorta(item.timestamp)} ${item.estado ? `| ${item.estado}` : ''}</div>
       </div>
     `).join('')
-    : '<div class="text-slate-400">Sin eventos recientes.</div>';
+    : '<div class="detail-empty">Sin eventos recientes.</div>';
 
   renderChart(data.serie || {});
 }

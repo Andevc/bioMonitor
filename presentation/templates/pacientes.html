@@ -68,26 +68,35 @@ async function cargarPacientes() {
     const borderColor = alerta
       ? (SEVERIDAD_COLOR[alerta.severidad] || 'border-slate-700')
       : 'border-slate-700';
+    const stateClass = alerta
+      ? `patient-state-${(alerta.severidad || 'MEDIA').toLowerCase()}`
+      : 'patient-state-stable';
+    const stateLabel = alerta
+      ? `ALERTA ${alerta.severidad}`
+      : 'ESTABLE';
     const alertaBadge = alerta
-      ? `<div class="mt-3 text-xs px-2 py-1 rounded bg-red-900/40 text-red-300 border border-red-700">
+      ? `<div class="patient-alertbar mt-3">
            ALERTA: ${alerta.tipo_anomalia} | ${alerta.valor_detectado}
          </div>`
-      : `<div class="mt-3 text-xs text-emerald-400">ESTABLE: signos normales</div>`;
+      : `<div class="patient-stable mt-3">ESTABLE: signos normales</div>`;
     return `
-      <div class="panel-card border-2 ${borderColor} p-5 hover:border-opacity-80 transition-colors">
+      <div class="patient-card ${alerta ? 'patient-critical patient-card-alert' : 'patient-card-stable'} ${borderColor} p-5">
         <div class="flex items-start justify-between mb-3">
           <div>
-            <h3 class="font-semibold text-white">${p.nombre}</h3>
-            <p class="text-xs text-slate-500 mt-0.5">${p.paciente_id} · ${p.sala}</p>
+            <h3 class="patient-headline">${p.nombre}</h3>
+            <p class="patient-meta">${p.paciente_id} · ${p.sala}</p>
           </div>
-          <span class="chip bg-slate-800/70 text-slate-300">
-            ${p.dispositivos_ids?.length || 0} sensor(es)
-          </span>
+          <div class="flex flex-col items-end gap-2">
+            <span class="patient-state ${stateClass}">${stateLabel}</span>
+            <span class="patient-sensor">
+              ${p.dispositivos_ids?.length || 0} sensor(es)
+            </span>
+          </div>
         </div>
         ${alertaBadge}
-        <div class="mt-3 flex items-center justify-between gap-2 text-xs text-slate-500">
+        <div class="mt-3 flex items-center justify-between gap-2 patient-footer">
           <span>${p.alertas_activas?.length > 1 ? `+${p.alertas_activas.length - 1} alerta(s) más` : ''}</span>
-          <a href="/pacientes/${p.paciente_id}" class="text-emerald-300 hover:text-emerald-200 font-semibold">Ver detalle</a>
+          <a href="/pacientes/${p.paciente_id}" class="text-emerald-600 hover:text-emerald-700 font-semibold">Ver detalle</a>
         </div>
       </div>`;
   }).join('');

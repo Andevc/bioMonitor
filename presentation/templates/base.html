@@ -4,6 +4,14 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>BioMonitor IoT — {% block title %}Dashboard{% endblock %}</title>
+  <script>
+    (function () {
+      const storedTheme = localStorage.getItem('biomonitor-theme');
+      const prefersNight = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const theme = storedTheme || (prefersNight ? 'night' : 'day');
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -11,15 +19,30 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <link rel="stylesheet" href="/static/css/custom.css"/>
 </head>
-<body class="text-slate-100 h-full">
+<body class="h-full">
 
   <div class="app-shell">
   <!-- Sidebar -->
   <aside class="sidebar-shell w-full md:w-60 flex flex-col flex-shrink-0 md:h-screen md:sticky md:top-0">
-    <div class="px-5 py-5 border-b border-slate-700/60">
-      <div class="flex items-center gap-3">
-        <div class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></div>
-        <span class="font-semibold text-white tracking-wide text-sm">BioMonitor IoT</span>
+    <div class="px-5 py-5 border-b border-slate-700/60 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></div>
+          <span class="font-semibold text-white tracking-wide text-sm">BioMonitor IoT</span>
+        </div>
+        <button id="theme-toggle" type="button" class="theme-toggle" aria-label="Cambiar modo nocturno">
+          <span class="theme-toggle-icon theme-toggle-day" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <circle cx="12" cy="12" r="4" stroke-width="2"></circle>
+              <path stroke-width="2" stroke-linecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+            </svg>
+          </span>
+          <span class="theme-toggle-icon theme-toggle-night" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"></path>
+            </svg>
+          </span>
+        </button>
       </div>
       <p class="text-xs text-slate-400 mt-1">Sistema clinico en tiempo real</p>
     </div>
@@ -71,6 +94,25 @@
   </div>
 
   <script>
+    function setTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      localStorage.setItem('biomonitor-theme', theme);
+      const button = document.getElementById('theme-toggle');
+      if (button) {
+        button.setAttribute('aria-label', theme === 'night' ? 'Cambiar a modo claro' : 'Cambiar a modo nocturno');
+      }
+      window.dispatchEvent(new CustomEvent('biomonitor-themechange', { detail: { theme } }));
+    }
+
+    const themeToggle = document.getElementById('theme-toggle');
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        const nextTheme = document.documentElement.dataset.theme === 'night' ? 'day' : 'night';
+        setTheme(nextTheme);
+      });
+      setTheme(document.documentElement.dataset.theme || 'day');
+    }
+
     // Actualiza badge de alertas en sidebar
     async function actualizarBadgeAlertas() {
       try {

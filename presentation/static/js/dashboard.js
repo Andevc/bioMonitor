@@ -7,15 +7,48 @@
 const MAX_PUNTOS = 60;   // ventana de 60 segundos a 1 Hz
 
 // ── Paleta de colores ──────────────────────────────────────
-const COLORS = {
-  fc_normal:  '#10b981',   // emerald-500
-  fc_anomala: '#ef4444',   // red-500
-  fc_smooth:  '#06b6d4',   // cyan-500
-  spo2:       '#3b82f6',   // blue-500
-  temp:       '#f59e0b',   // amber-500
-  grid:       '#334155',   // slate-700
-  text:       '#94a3b8',   // slate-400
+const THEME_PALETTES = {
+  day: {
+    fc_normal: '#6f66d8',
+    fc_anomala: '#d85f4c',
+    fc_smooth: '#a390ef',
+    spo2: '#8c7cf1',
+    temp: '#e8a4cf',
+    grid: '#dde3f1',
+    text: '#7e879f',
+    point: '#ffffff',
+  },
+  night: {
+    fc_normal: '#a59dff',
+    fc_anomala: '#f27b72',
+    fc_smooth: '#c3b8ff',
+    spo2: '#b7a9ff',
+    temp: '#f0b6d7',
+    grid: '#2a344d',
+    text: '#9aa4bf',
+    point: '#11182a',
+  },
 };
+
+function getThemePalette() {
+  return THEME_PALETTES[document.documentElement.dataset.theme === 'night' ? 'night' : 'day'];
+}
+
+const COLORS = new Proxy({}, {
+  get(_, key) {
+    return getThemePalette()[key];
+  },
+});
+
+function areaGradient(ctx, topRgb, bottomRgb) {
+  const chart = ctx.chart;
+  const { chartArea } = chart;
+  if (!chartArea) return `rgba(${topRgb},0.2)`;
+  const gradient = chart.ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+  gradient.addColorStop(0, `rgba(${topRgb},0.34)`);
+  gradient.addColorStop(1, `rgba(${bottomRgb},0.02)`);
+  return gradient;
+}
 
 // ── Umbrales clínicos (espejo de config/umbrales.py) ──────
 const UMBRALES = { fc_max: 120, fc_min: 50, spo2_min: 90, temp_max: 38.5 };
@@ -26,10 +59,10 @@ let datosGrafica = { labels: [], fc: [], spo2: [], temp: [], anomalas: [] };
 let lastFeedTs = 0;
 
 const HEALTH_BADGE = {
-  normal: 'chip text-emerald-300 border-emerald-500/40 bg-emerald-900/20',
-  warning: 'chip text-amber-300 border-amber-500/40 bg-amber-900/20',
-  critical: 'chip text-red-300 border-red-500/40 bg-red-900/25',
-  empty: 'chip text-slate-300 border-slate-600',
+  normal: 'chip text-emerald-700 border-emerald-300 bg-emerald-50',
+  warning: 'chip text-amber-700 border-amber-300 bg-amber-50',
+  critical: 'chip text-red-700 border-red-300 bg-red-50',
+  empty: 'chip text-slate-600 border-slate-300 bg-white',
 };
 
 function setHealthBadge(el, text, state) {
@@ -63,19 +96,22 @@ function agregarEventoLive(titulo, detalle, tone = 'slate') {
   const feed = document.getElementById('live-feed');
   if (!feed) return;
   const palette = {
-    slate: 'border-slate-600/70 text-slate-300',
-    success: 'border-emerald-500/40 text-emerald-300',
-    warning: 'border-amber-500/40 text-amber-300',
-    critical: 'border-red-500/40 text-red-300',
+    slate: 'live-feed-item-slate',
+    success: 'live-feed-item-success',
+    warning: 'live-feed-item-warning',
+    critical: 'live-feed-item-critical',
   };
   const li = document.createElement('li');
-  li.className = `rounded-lg border bg-slate-900/50 px-2 py-2 ${palette[tone] || palette.slate}`;
+  li.className = `live-feed-item ${palette[tone] || palette.slate}`;
   li.innerHTML = `
     <div class="flex items-center justify-between gap-2">
-      <span class="font-semibold">${titulo}</span>
-      <span class="text-[10px] opacity-80">${new Date().toLocaleTimeString()}</span>
+      <span class="live-feed-title">${titulo}</span>
+      <span class="live-feed-time">${new Date().toLocaleTimeString()}</span>
     </div>
-    <div class="text-[11px] opacity-90 mt-0.5">${detalle}</div>
+    <div class="mt-1.5 flex items-center justify-between gap-2">
+      <div class="live-feed-detail">${detalle}</div>
+      <span class="live-feed-chip live-feed-chip-${palette[tone] ? tone : 'slate'}">${tone}</span>
+    </div>
   `;
   const esperando = feed.querySelector('li.text-slate-400');
   if (esperando) esperando.remove();
@@ -108,21 +144,75 @@ Chart.defaults.color = COLORS.text;
 Chart.defaults.font.family = "'Space Grotesk', 'Segoe UI', sans-serif";
 Chart.defaults.font.size = 11;
 
+function applyDashboardTheme() {
+  const theme = getThemePalette();
+
+  Chart.defaults.color = theme.text;
+  Chart.defaults.borderColor = theme.grid;
+
+  [chartFC, chartST].forEach(chart => {
+    if (!chart) return;
+    const legend = chart.options.plugins?.legend?.labels;
+    if (legend) {
+      legend.color = theme.text;
+    }
+    const xScale = chart.options.scales?.x;
+    if (xScale) {
+      xScale.ticks.color = theme.text;
+      xScale.grid.color = theme.grid;
+    }
+
+    if (chart.options.scales?.y) {
+      chart.options.scales.y.ticks.color = theme.text;
+      chart.options.scales.y.grid.color = theme.grid;
+      if (chart.options.scales.y.title) chart.options.scales.y.title.color = theme.text;
+    }
+
+    if (chart.options.scales?.ySpo2) {
+      chart.options.scales.ySpo2.ticks.color = theme.text;
+      chart.options.scales.ySpo2.grid.color = theme.grid;
+      if (chart.options.scales.ySpo2.title) chart.options.scales.ySpo2.title.color = theme.spo2;
+    }
+
+    if (chart.options.scales?.yTemp) {
+      chart.options.scales.yTemp.ticks.color = theme.text;
+      if (chart.options.scales.yTemp.title) chart.options.scales.yTemp.title.color = theme.temp;
+    }
+
+    chart.data.datasets.forEach(ds => {
+      ds.pointBackgroundColor = theme.point;
+    });
+
+    chart.update('none');
+  });
+}
+
 function baseOpts(yLabel, yMin, yMax) {
   return {
     responsive: true,
     maintainAspectRatio: false,
-    animation: { duration: 300 },
-    plugins: { legend: { display: true, position: 'top' } },
+    animation: { duration: 380, easing: 'easeOutQuart' },
+    plugins: {
+      legend: {
+        display: true,
+        position: 'top',
+        labels: {
+          usePointStyle: true,
+          pointStyle: 'line',
+          boxWidth: 34,
+          boxHeight: 6,
+        },
+      },
+    },
     scales: {
       x: {
         ticks: { maxTicksLimit: 8, maxRotation: 0 },
-        grid: { color: COLORS.grid },
+        grid: { color: COLORS.grid, borderDash: [3, 4] },
       },
       y: {
         min: yMin, max: yMax,
         ticks: { maxTicksLimit: 5 },
-        grid: { color: COLORS.grid },
+        grid: { color: COLORS.grid, borderDash: [3, 4] },
         title: { display: true, text: yLabel, color: COLORS.text },
       },
     },
@@ -139,10 +229,12 @@ const chartFC = new Chart(ctxFC, {
       label: 'FC (lpm)',
       data: [],
       borderColor: COLORS.fc_normal,
-      backgroundColor: 'rgba(16,185,129,0.08)',
-      borderWidth: 2,
+      backgroundColor: (ctx) => areaGradient(ctx, '140,124,241', '140,124,241'),
+      borderWidth: 2.5,
       pointRadius: 0,
-      tension: 0.3,
+      pointHoverRadius: 4,
+      pointBackgroundColor: COLORS.point,
+      tension: 0.45,
       fill: true,
     }],
   },
@@ -160,10 +252,12 @@ const chartST = new Chart(ctxST, {
         label: 'SpO2 (%)',
         data: [],
         borderColor: COLORS.spo2,
-        backgroundColor: 'rgba(59,130,246,0.08)',
-        borderWidth: 2,
+        backgroundColor: (ctx) => areaGradient(ctx, '140,124,241', '140,124,241'),
+        borderWidth: 2.4,
         pointRadius: 0,
-        tension: 0.3,
+        pointHoverRadius: 4,
+        pointBackgroundColor: COLORS.point,
+        tension: 0.45,
         yAxisID: 'ySpo2',
         fill: true,
       },
@@ -171,24 +265,42 @@ const chartST = new Chart(ctxST, {
         label: 'Temp (°C)',
         data: [],
         borderColor: COLORS.temp,
-        borderWidth: 1.5,
+        backgroundColor: (ctx) => areaGradient(ctx, '239,154,209', '239,154,209'),
+        borderWidth: 2,
         pointRadius: 0,
-        tension: 0.3,
-        borderDash: [5, 3],
+        pointHoverRadius: 3,
+        pointBackgroundColor: COLORS.point,
+        tension: 0.42,
+        borderDash: [6, 4],
         yAxisID: 'yTemp',
+        fill: true,
       },
     ],
   },
   options: {
     responsive: true,
     maintainAspectRatio: false,
-    animation: { duration: 300 },
-    plugins: { legend: { display: true, position: 'top' } },
+    animation: { duration: 380, easing: 'easeOutQuart' },
+    plugins: {
+      legend: {
+        display: true,
+        position: 'top',
+        labels: {
+          usePointStyle: true,
+          pointStyle: 'line',
+          boxWidth: 34,
+          boxHeight: 6,
+        },
+      },
+    },
     scales: {
-      x: { ticks: { maxTicksLimit: 8, maxRotation: 0 }, grid: { color: COLORS.grid } },
+      x: {
+        ticks: { maxTicksLimit: 8, maxRotation: 0 },
+        grid: { color: COLORS.grid, borderDash: [3, 4] },
+      },
       ySpo2: {
         min: 70, max: 100, position: 'left',
-        grid: { color: COLORS.grid },
+        grid: { color: COLORS.grid, borderDash: [3, 4] },
         title: { display: true, text: 'SpO2 (%)', color: COLORS.spo2 },
         ticks: { maxTicksLimit: 5 },
       },
@@ -201,6 +313,9 @@ const chartST = new Chart(ctxST, {
     },
   },
 });
+
+applyDashboardTheme();
+window.addEventListener('biomonitor-themechange', applyDashboardTheme);
 
 // ── Agregar punto a las gráficas ──────────────────────────
 function agregarPunto(label, fc, spo2, temp, esAnomal) {
