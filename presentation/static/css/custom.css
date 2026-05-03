@@ -257,9 +257,10 @@ html[data-theme="night"] .metric-card:nth-child(4) {
 }
 
 .patient-card {
-	border: 1px solid var(--line-soft);
+	border: 1px solid rgba(216, 225, 240, 0.9);
 	border-radius: 20px;
-	background: linear-gradient(180deg, #ffffff, #fbfcff);
+	background:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 255, 0.96));
 	box-shadow: 0 12px 24px rgba(29, 37, 62, 0.09);
 	transition: all 180ms ease;
 	position: relative;
@@ -272,14 +273,26 @@ html[data-theme="night"] .metric-card:nth-child(4) {
 }
 
 html[data-theme="night"] .patient-card:hover {
-	box-shadow: 0 18px 34px rgba(0, 0, 0, 0.34);
+	box-shadow: 0 20px 40px rgba(0, 0, 0, 0.36);
+}
+
+.patient-card-alert {
+	box-shadow:
+		0 14px 30px rgba(0, 0, 0, 0.16),
+		inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.patient-card-stable {
+	box-shadow:
+		0 12px 24px rgba(29, 37, 62, 0.08),
+		inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .patient-card::before {
 	content: "";
 	position: absolute;
 	inset: 0 auto 0 0;
-	width: 4px;
+	width: 5px;
 	background: linear-gradient(180deg, #d8aa2f, #8c7cf1);
 }
 
@@ -289,6 +302,28 @@ html[data-theme="night"] .patient-card:hover {
 
 .patient-card.patient-alert::before {
 	background: linear-gradient(180deg, #f5cf72, #d7a93c);
+}
+
+.patient-card-stable::after {
+	content: "";
+	position: absolute;
+	inset: auto -18px -20px auto;
+	width: 120px;
+	height: 120px;
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(101, 191, 164, 0.08), transparent 68%);
+	pointer-events: none;
+}
+
+.patient-card-alert::after {
+	content: "";
+	position: absolute;
+	inset: -22px -22px auto auto;
+	width: 110px;
+	height: 110px;
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(215, 169, 60, 0.12), transparent 70%);
+	pointer-events: none;
 }
 
 .patient-headline {
@@ -317,6 +352,69 @@ html[data-theme="night"] .detail-time {
 	color: #9aa4bf;
 }
 
+.patient-state {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.36rem 0.6rem;
+	border-radius: 999px;
+	font-size: 0.64rem;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	border: 1px solid transparent;
+	white-space: nowrap;
+}
+
+.patient-state-stable {
+	background: rgba(101, 191, 164, 0.12);
+	border-color: rgba(101, 191, 164, 0.22);
+	color: #2f8f7b;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.patient-state-media {
+	background: rgba(140, 124, 241, 0.12);
+	border-color: rgba(140, 124, 241, 0.22);
+	color: #675ed4;
+}
+
+.patient-state-alta {
+	background: rgba(215, 169, 60, 0.14);
+	border-color: rgba(215, 169, 60, 0.24);
+	color: #9d7424;
+}
+
+.patient-state-critica {
+	background: rgba(216, 95, 76, 0.14);
+	border-color: rgba(216, 95, 76, 0.24);
+	color: #b24f43;
+}
+
+html[data-theme="night"] .patient-state-stable {
+	background: rgba(101, 191, 164, 0.14);
+	border-color: rgba(101, 191, 164, 0.24);
+	color: #98e5d0;
+}
+
+html[data-theme="night"] .patient-state-media {
+	background: rgba(140, 124, 241, 0.16);
+	border-color: rgba(140, 124, 241, 0.24);
+	color: #c0b8ff;
+}
+
+html[data-theme="night"] .patient-state-alta {
+	background: rgba(215, 169, 60, 0.16);
+	border-color: rgba(215, 169, 60, 0.26);
+	color: #f1d38a;
+}
+
+html[data-theme="night"] .patient-state-critica {
+	background: rgba(216, 95, 76, 0.16);
+	border-color: rgba(216, 95, 76, 0.26);
+	color: #f1a39b;
+}
+
 .patient-sensor {
 	border: 1px solid #dfe5f3;
 	background: linear-gradient(180deg, #ffffff, #f6f8ff);
@@ -334,21 +432,22 @@ html[data-theme="night"] .chip {
 }
 
 .patient-alertbar {
-	border: 1px solid rgba(216, 170, 47, 0.55);
-	background: linear-gradient(180deg, #fff6dd, #f9ecd0);
+	border: 1px solid rgba(216, 170, 47, 0.45);
+	background: linear-gradient(180deg, rgba(255, 246, 221, 0.16), rgba(249, 236, 208, 0.08));
 	color: #9d7424;
-	border-radius: 8px;
-	padding: 0.48rem 0.7rem;
+	border-radius: 10px;
+	padding: 0.52rem 0.72rem;
 	font-size: 0.72rem;
-	font-weight: 700;
-	letter-spacing: 0.01em;
+	font-weight: 800;
+	letter-spacing: 0.04em;
 	text-transform: uppercase;
-	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 html[data-theme="night"] .patient-alertbar {
-	background: linear-gradient(180deg, rgba(127, 92, 18, 0.34), rgba(66, 49, 10, 0.22));
-	border-color: rgba(215, 169, 60, 0.42);
+	background:
+		linear-gradient(180deg, rgba(124, 93, 22, 0.26), rgba(54, 41, 14, 0.2));
+	border-color: rgba(215, 169, 60, 0.38);
 	color: #f1d38a;
 }
 
@@ -373,6 +472,14 @@ html[data-theme="night"] .patient-stable {
 .patient-footer {
 	color: #7f879c;
 	font-size: 0.72rem;
+}
+
+html[data-theme="night"] .patient-footer a {
+	color: #73d1ad !important;
+}
+
+html[data-theme="night"] .patient-footer a:hover {
+	color: #9ce8c9 !important;
 }
 
 .live-feed-item {
