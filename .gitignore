@@ -1,0 +1,166 @@
+# ==========================================
+# Python Virtual Environments
+# ==========================================
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.local
+.env.*.local
+
+# ==========================================
+# Python Byte-compiled & Compiled Files
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+pip-log.txt
+pip-delete-this-directory.txt
+
+# ==========================================
+# IDE & Editor
+# ==========================================
+.vscode/
+.vscode-server/
+.vscode-remote/
+.history/
+.idea/
+*.iml
+*.iws
+*.ipr
+.project
+.pydevproject
+.settings/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# ==========================================
+# Testing & Coverage
+# ==========================================
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.hypothesis/
+nosetests.xml
+coverage.xml
+
+# ==========================================
+# Type Checking
+# ==========================================
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# ==========================================
+# Logging
+# ==========================================
+*.log
+*.log.*
+logs/
+log_*.txt
+
+# ==========================================
+# Data & Databases
+# ==========================================
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.mongodb
+data/
+dump/
+mongodump/
+
+# Redis
+dump.rdb
+appendonly.aof
+*.rdb
+
+# ==========================================
+# Cache & Temporary Files
+# ==========================================
+.cache/
+*.cache
+__pycache__/
+*.tmp
+temp/
+tmp/
+
+# ==========================================
+# Operating System
+# ==========================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.AppleDouble
+.LSOverride
+
+# ==========================================
+# Node Modules (if frontend deps needed)
+# ==========================================
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# ==========================================
+# Project-Specific
+# ==========================================
+# Script outputs
+scripts/output/
+scripts/logs/
+scripts/*.log
+
+# Backup files
+*.bak
+*.orig
+*.backup
+
+# Jupyter notebooks
+.ipynb_checkpoints/
+*.ipynb
+
+# Generated files
+*.pyc
+*.pyo
+
+# ==========================================
+# KEEP THESE FILES
+# ==========================================
+# Use ! to negate gitignore rules
+!.gitkeep
+!.env.example
+!.gitignore
+!requirements.txt
+!README.md
+!CONTRIBUTING.md
+!LICENSE
