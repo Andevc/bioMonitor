@@ -1,0 +1,278 @@
+// ============================================================
+// seed_mongodb.txt — biomonitor-iot
+// Ejecutar en: mongosh biomonitor
+
+// ============================================================
+// PACIENTES
+// ============================================================
+
+db.pacientes.insertOne({
+  paciente_id: "PAC-001",
+  nombre: "Laura Quispe",
+  fecha_nacimiento: "1979-03-14",
+  genero: "F",
+  sala: "UCI-Norte",
+  dispositivos_ids: ["DEV-001A", "DEV-001B"]
+})
+
+db.pacientes.insertOne({
+  paciente_id: "PAC-002",
+  nombre: "Marco Condori",
+  fecha_nacimiento: "1966-07-22",
+  genero: "M",
+  sala: "Cardiología",
+  dispositivos_ids: ["DEV-002A"]
+})
+
+db.pacientes.insertOne({
+  paciente_id: "PAC-003",
+  nombre: "Rosa María García",
+  fecha_nacimiento: "1952-11-05",
+  genero: "F",
+  sala: "UCI-Sur",
+  dispositivos_ids: ["DEV-003A", "DEV-003B"]
+})
+
+db.pacientes.insertOne({
+  paciente_id: "PAC-004",
+  nombre: "Juan Pedro López",
+  fecha_nacimiento: "1959-01-30",
+  genero: "M",
+  sala: "Neumonología",
+  dispositivos_ids: ["DEV-004A"]
+})
+
+db.pacientes.insertOne({
+  paciente_id: "PAC-005",
+  nombre: "Carmen Flores",
+  fecha_nacimiento: "1986-09-18",
+  genero: "F",
+  sala: "Emergencias",
+  dispositivos_ids: ["DEV-005A"]
+})
+
+
+// DISPOSITIVOS
+// tipo válido: pulsioximetro | termometro | monitor_cardiaco
+// estado válido: activo | inactivo | mantenimiento
+// ============================================================
+
+db.dispositivos.insertOne({
+  dispositivo_id: "DEV-001A",
+  tipo: "monitor_cardiaco",
+  modelo: "CardioMax-3000",
+  paciente_id: "PAC-001",
+  estado: "activo"
+})
+
+db.dispositivos.insertOne({
+  dispositivo_id: "DEV-001B",
+  tipo: "pulsioximetro",
+  modelo: "OxiPulse-X1",
+  paciente_id: "PAC-001",
+  estado: "activo"
+})
+
+db.dispositivos.insertOne({
+  dispositivo_id: "DEV-002A",
+  tipo: "monitor_cardiaco",
+  modelo: "CardioMax-3000",
+  paciente_id: "PAC-002",
+  estado: "activo"
+})
+
+db.dispositivos.insertOne({
+  dispositivo_id: "DEV-003A",
+  tipo: "pulsioximetro",
+  modelo: "OxiPulse-X1",
+  paciente_id: "PAC-003",
+  estado: "activo"
+})
+
+db.dispositivos.insertOne({
+  dispositivo_id: "DEV-003B",
+  tipo: "termometro",
+  modelo: "ThermoSense-2",
+  paciente_id: "PAC-003",
+  estado: "activo"
+})
+
+db.dispositivos.insertOne({
+  dispositivo_id: "DEV-004A",
+  tipo: "pulsioximetro",
+  modelo: "OxiPulse-X2",
+  paciente_id: "PAC-004",
+  estado: "mantenimiento"
+})
+
+db.dispositivos.insertOne({
+  dispositivo_id: "DEV-005A",
+  tipo: "monitor_cardiaco",
+  modelo: "CardioMax-2500",
+  paciente_id: "PAC-005",
+  estado: "activo"
+})
+
+
+// MEDICIONES
+// signos.ritmo_cardiaco : lpm       — rango válido: 1–299
+// signos.spo2           : %         — rango válido: 0–100
+// signos.temperatura    : °C        — rango válido: 30–45
+// signos.presion_sistolica  : mmHg  — rango válido: 60–200
+// signos.presion_diastolica : mmHg  — rango válido: 40–130
+// tipo_anomalia válido: TAQUICARDIA | BRADICARDIA | HIPOXEMIA | FIEBRE | HIPOTERMIA
+// ============================================================
+
+db.mediciones.insertOne({
+  medicion_id: "MED-001-001",
+  dispositivo_id: "DEV-001A",
+  paciente_id: "PAC-001",
+  timestamp: "2026-05-03T10:00:00.000000",
+  signos: {
+    ritmo_cardiaco: 78,
+    spo2: 98.2,
+    temperatura: 36.8,
+    presion_sistolica: 120,
+    presion_diastolica: 78
+  },
+  es_anomala: false,
+  tipo_anomalia: null
+})
+
+db.mediciones.insertOne({
+  medicion_id: "MED-001-002",
+  dispositivo_id: "DEV-001A",
+  paciente_id: "PAC-001",
+  timestamp: "2026-05-03T10:30:00.000000",
+  signos: {
+    ritmo_cardiaco: 135,
+    spo2: 97.0,
+    temperatura: 37.1,
+    presion_sistolica: 130,
+    presion_diastolica: 85
+  },
+  es_anomala: true,
+  tipo_anomalia: "TAQUICARDIA"
+})
+
+db.mediciones.insertOne({
+  medicion_id: "MED-002-001",
+  dispositivo_id: "DEV-002A",
+  paciente_id: "PAC-002",
+  timestamp: "2026-05-03T10:10:00.000000",
+  signos: {
+    ritmo_cardiaco: 68,
+    spo2: 96.5,
+    temperatura: 37.0,
+    presion_sistolica: 115,
+    presion_diastolica: 75
+  },
+  es_anomala: false,
+  tipo_anomalia: null
+})
+
+db.mediciones.insertOne({
+  medicion_id: "MED-003-001",
+  dispositivo_id: "DEV-003A",
+  paciente_id: "PAC-003",
+  timestamp: "2026-05-03T10:20:00.000000",
+  signos: {
+    ritmo_cardiaco: 92,
+    spo2: 87.3,
+    temperatura: 37.5,
+    presion_sistolica: 125,
+    presion_diastolica: 82
+  },
+  es_anomala: true,
+  tipo_anomalia: "HIPOXEMIA"
+})
+
+db.mediciones.insertOne({
+  medicion_id: "MED-004-001",
+  dispositivo_id: "DEV-004A",
+  paciente_id: "PAC-004",
+  timestamp: "2026-05-03T10:15:00.000000",
+  signos: {
+    ritmo_cardiaco: 101,
+    spo2: 94.0,
+    temperatura: 39.2,
+    presion_sistolica: 118,
+    presion_diastolica: 76
+  },
+  es_anomala: true,
+  tipo_anomalia: "FIEBRE"
+})
+
+db.mediciones.insertOne({
+  medicion_id: "MED-005-001",
+  dispositivo_id: "DEV-005A",
+  paciente_id: "PAC-005",
+  timestamp: "2026-05-03T10:58:00.000000",
+  signos: {
+    ritmo_cardiaco: 42,
+    spo2: 99.0,
+    temperatura: 36.4,
+    presion_sistolica: 110,
+    presion_diastolica: 70
+  },
+  es_anomala: true,
+  tipo_anomalia: "BRADICARDIA"
+})
+
+
+// ALERTAS
+// severidad válida : CRITICA | ALTA | MEDIA
+// estado válido    : generada | notificada | resuelta
+// ============================================================
+
+db.alertas.insertOne({
+  alerta_id: "ALR-001",
+  paciente_id: "PAC-001",
+  medicion_id: "MED-001-002",
+  tipo_anomalia: "TAQUICARDIA",
+  valor_detectado: 135,
+  umbral_esperado: 120,
+  severidad: "ALTA",
+  timestamp: "2026-05-03T10:30:00.000000",
+  sala: "UCI-Norte",
+  estado: "generada"
+})
+
+db.alertas.insertOne({
+  alerta_id: "ALR-002",
+  paciente_id: "PAC-003",
+  medicion_id: "MED-003-001",
+  tipo_anomalia: "HIPOXEMIA",
+  valor_detectado: 87.3,
+  umbral_esperado: 90.0,
+  severidad: "CRITICA",
+  timestamp: "2026-05-03T10:20:00.000000",
+  sala: "UCI-Sur",
+  estado: "notificada"
+})
+
+db.alertas.insertOne({
+  alerta_id: "ALR-003",
+  paciente_id: "PAC-004",
+  medicion_id: "MED-004-001",
+  tipo_anomalia: "FIEBRE",
+  valor_detectado: 39.2,
+  umbral_esperado: 38.5,
+  severidad: "MEDIA",
+  timestamp: "2026-05-03T10:15:00.000000",
+  sala: "Neumonología",
+  estado: "generada"
+})
+
+db.alertas.insertOne({
+  alerta_id: "ALR-004",
+  paciente_id: "PAC-005",
+  medicion_id: "MED-005-001",
+  tipo_anomalia: "BRADICARDIA",
+  valor_detectado: 42,
+  umbral_esperado: 50,
+  severidad: "CRITICA",
+  timestamp: "2026-05-03T10:58:00.000000",
+  sala: "Emergencias",
+  estado: "generada"
+})

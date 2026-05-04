@@ -1,0 +1,42 @@
+-- ============================================================
+-- seed_redis.txt — biomonitor-iot
+-- Ejecutar en: redis-cli
+-- ============================================================
+
+ 
+-- CONSUMER GROUP (ejecutar una sola vez antes de todo)
+-- ============================================================
+
+XGROUP CREATE biomonitor:stream biomonitor-consumers 0 MKSTREAM
+
+
+-- STREAM — biomonitor:stream
+-- Cada XADD es una medicion publicada por stream_publisher.py
+-- Todos los valores van como string (comportamiento del publisher)
+-- ============================================================
+
+XADD biomonitor:stream * medicion_id MED-001-001 dispositivo_id DEV-001A paciente_id PAC-001 timestamp 2026-05-03T10:00:00 ritmo_cardiaco 78 spo2 98.2 temperatura 36.8 presion_sistolica 120 presion_diastolica 78 es_anomala False tipo_anomalia None
+
+XADD biomonitor:stream * medicion_id MED-001-002 dispositivo_id DEV-001A paciente_id PAC-001 timestamp 2026-05-03T10:30:00 ritmo_cardiaco 135 spo2 97.0 temperatura 37.1 presion_sistolica 130 presion_diastolica 85 es_anomala True tipo_anomalia TAQUICARDIA
+
+XADD biomonitor:stream * medicion_id MED-002-001 dispositivo_id DEV-002A paciente_id PAC-002 timestamp 2026-05-03T10:10:00 ritmo_cardiaco 68 spo2 96.5 temperatura 37.0 presion_sistolica 115 presion_diastolica 75 es_anomala False tipo_anomalia None
+
+XADD biomonitor:stream * medicion_id MED-003-001 dispositivo_id DEV-003A paciente_id PAC-003 timestamp 2026-05-03T10:20:00 ritmo_cardiaco 92 spo2 87.3 temperatura 37.5 presion_sistolica 125 presion_diastolica 82 es_anomala True tipo_anomalia HIPOXEMIA
+
+XADD biomonitor:stream * medicion_id MED-004-001 dispositivo_id DEV-004A paciente_id PAC-004 timestamp 2026-05-03T10:15:00 ritmo_cardiaco 101 spo2 94.0 temperatura 39.2 presion_sistolica 118 presion_diastolica 76 es_anomala True tipo_anomalia FIEBRE
+
+XADD biomonitor:stream * medicion_id MED-005-001 dispositivo_id DEV-005A paciente_id PAC-005 timestamp 2026-05-03T10:58:00 ritmo_cardiaco 42 spo2 99.0 temperatura 36.4 presion_sistolica 110 presion_diastolica 70 es_anomala True tipo_anomalia BRADICARDIA
+
+
+-- CACHÉ DE ALERTAS — clave: alerta:<id>
+-- Tipo: STRING con JSON   TTL: 3600 segundos (1 hora)
+-- Replica alert_cache.py → guardar(alerta)
+-- ============================================================
+
+SETEX alerta:ALR-001 3600 "{\"alerta_id\":\"ALR-001\",\"paciente_id\":\"PAC-001\",\"medicion_id\":\"MED-001-002\",\"tipo_anomalia\":\"TAQUICARDIA\",\"valor_detectado\":135,\"umbral_esperado\":120,\"severidad\":\"ALTA\",\"timestamp\":\"2026-05-03T10:30:00\",\"sala\":\"UCI-Norte\",\"estado\":\"generada\"}"
+
+SETEX alerta:ALR-002 3600 "{\"alerta_id\":\"ALR-002\",\"paciente_id\":\"PAC-003\",\"medicion_id\":\"MED-003-001\",\"tipo_anomalia\":\"HIPOXEMIA\",\"valor_detectado\":87.3,\"umbral_esperado\":90.0,\"severidad\":\"CRITICA\",\"timestamp\":\"2026-05-03T10:20:00\",\"sala\":\"UCI-Sur\",\"estado\":\"notificada\"}"
+
+SETEX alerta:ALR-003 3600 "{\"alerta_id\":\"ALR-003\",\"paciente_id\":\"PAC-004\",\"medicion_id\":\"MED-004-001\",\"tipo_anomalia\":\"FIEBRE\",\"valor_detectado\":39.2,\"umbral_esperado\":38.5,\"severidad\":\"MEDIA\",\"timestamp\":\"2026-05-03T10:15:00\",\"sala\":\"Neumonologia\",\"estado\":\"generada\"}"
+
+SETEX alerta:ALR-004 3600 "{\"alerta_id\":\"ALR-004\",\"paciente_id\":\"PAC-005\",\"medicion_id\":\"MED-005-001\",\"tipo_anomalia\":\"BRADICARDIA\",\"valor_detectado\":42,\"umbral_esperado\":50,\"severidad\":\"CRITICA\",\"timestamp\":\"2026-05-03T10:58:00\",\"sala\":\"Emergencias\",\"estado\":\"generada\"}"
